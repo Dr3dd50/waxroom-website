@@ -53,8 +53,9 @@ waits while the certificate is checked, so add the validation record shown in
 Certificate Manager (us-east-1) at your DNS host, then a CNAME from `staff` to
 the staff distribution's `*.cloudfront.net` address. The full cutover above includes `staff.` too.
 
-Not used: www stays on its original hosting. Since the switch, `npm run deploy:live`
-puts the website with our own booking there, and its pages call the API on the staff
+Not used: www stays on its original hosting. `npm run deploy:live` puts the website
+there with GlossGenius booking, as it is live today. After the switch, `npm run deploy:live -- --native`
+puts the website with our own booking there instead, and its pages call the API on the staff
 domain (`VITE_API_URL`, allowed by the API's CORS for the site's origin). `cdk.json`
 keeps `"booking": "native"` so the stack's own copy of the site matches.
 

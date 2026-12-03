@@ -1,13 +1,17 @@
 // Put the website on www.waxroomrichmond.com as it is hosted today: the CloudFront
-// distribution that answers for the domain, and the S3 bucket behind it. Since the switch
-// from GlossGenius it's the version with our own booking, whose pages call the booking
-// system on the staff domain (www has no /api of its own).
+// distribution that answers for the domain, and the S3 bucket behind it.
 //
-//   npm run deploy:live            build, upload, refresh the CDN
-//   npm run deploy:live -- --check only show which distribution and bucket it would use
+// Booking stays on GlossGenius unless you ask for ours: the Book buttons link to
+// GlossGenius, exactly as the live site does now. With --native it's the version with our
+// own booking, whose pages call the booking system on the staff domain (www has no /api of
+// its own); use that only once the owner has switched over in the dashboard.
 //
-// Needs the AWS CLI, signed in as a user that may write to that bucket and create
-// CloudFront invalidations. Works the same on Windows, macOS and Linux.
+//   npm run deploy:live                 build with GlossGenius booking, upload, refresh the CDN
+//   npm run deploy:live -- --native     the same with our own booking (the switch)
+//   npm run deploy:live -- --check      only show which distribution and bucket it would use
+//
+// Needs the AWS CLI, signed in as a user that may write to that bucket (and, ideally,
+// create CloudFront invalidations). Works the same on Windows, macOS and Linux.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,6 +20,11 @@ import { ensurePackages } from './ensure-packages.mjs';
 const DOMAIN = 'www.waxroomrichmond.com';
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
+const native = process.argv.includes('--native');
+const booking = native ? 'native' : 'glossgenius';
+
+// Some environments keep the secret key as AWS_SECRET; the AWS CLI only reads AWS_SECRET_ACCESS_KEY.
+if (!process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_SECRET) process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET;
 
 function run(cmd, opts = {}) {
   const r = spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', stdio: opts.quiet ? 'pipe' : 'inherit', ...opts });
@@ -50,27 +59,33 @@ if (!origin) {
 }
 const bucket = origin.DomainName.replace(/\.s3([.-][a-z0-9-]+)*\.amazonaws\.com$/, '');
 const target = `s3://${bucket}${origin.OriginPath || ''}`;
-console.log(`${DOMAIN} → CloudFront ${dist.Id} → ${target}`);
+console.log(`${DOMAIN} → CloudFront ${dist.Id} → ${target} (booking: ${booking})`);
 if (check) process.exit(0);
 
-// Our own booking, once the booking system says it's open (the dashboard's switch from
-// GlossGenius); before that the site's Book buttons would lead nowhere.
-const live = await fetch(`${API}/api/public/config`).then((r) => r.json()).catch(() => null);
-if (live?.booking !== 'open') {
-  console.error(`The booking system at ${API} isn't open yet (${live ? `booking: ${live.booking}` : 'no answer'}). Switch over in the dashboard first.`);
-  process.exit(1);
-}
-// and it must already let www call it (the API from this code, deployed with `npx cdk deploy`)
-const pre = await fetch(`${API}/api/public/config`, { method: 'OPTIONS', headers: { Origin: `https://${DOMAIN}`, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } }).catch(() => null);
-if (pre?.headers.get('access-control-allow-origin') !== `https://${DOMAIN}`) {
-  console.error(`The booking system doesn't accept calls from ${DOMAIN} yet. Deploy it first: npm run build:native, npm run build:dashboard, npx cdk deploy.`);
-  process.exit(1);
+if (native) {
+  // Our own booking, once the booking system says it's open (the dashboard's switch from
+  // GlossGenius); before that the site's Book buttons would lead nowhere.
+  const live = await fetch(`${API}/api/public/config`).then((r) => r.json()).catch(() => null);
+  if (live?.booking !== 'open') {
+    console.error(`The booking system at ${API} isn't open yet (${live ? `booking: ${live.booking}` : 'no answer'}). Switch over in the dashboard first.`);
+    process.exit(1);
+  }
+  // and it must already let www call it (the API from this code, deployed with `npx cdk deploy`)
+  const pre = await fetch(`${API}/api/public/config`, { method: 'OPTIONS', headers: { Origin: `https://${DOMAIN}`, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } }).catch(() => null);
+  if (pre?.headers.get('access-control-allow-origin') !== `https://${DOMAIN}`) {
+    console.error(`The booking system doesn't accept calls from ${DOMAIN} yet. Deploy it first: npm run build:native, npm run build:dashboard, npx cdk deploy.`);
+    process.exit(1);
+  }
 }
 ensurePackages(root); // after a git pull that added a package
-run('npm run build', { env: { ...process.env, VITE_BOOKING: 'native', VITE_API_URL: API } });
+const env = { ...process.env };
+delete env.VITE_BOOKING;
+delete env.VITE_API_URL;
+if (native) Object.assign(env, { VITE_BOOKING: 'native', VITE_API_URL: API });
+run('npm run build', { env });
 const mode = JSON.parse(readFileSync(resolve(root, 'dist/booking-mode.json'), 'utf8')).booking;
-if (mode !== 'native') {
-  console.error(`dist/ was built with ${mode} booking.`);
+if (mode !== booking) {
+  console.error(`dist/ was built with ${mode} booking, not ${booking}.`);
   process.exit(1);
 }
 
@@ -78,5 +93,11 @@ if (mode !== 'native') {
 // Nothing is deleted, so a visitor mid-visit on the old pages still gets their files.
 run(`aws s3 sync dist/assets "${target}/assets" --cache-control "public, max-age=31536000, immutable" --only-show-errors`);
 run(`aws s3 sync dist "${target}" --exclude "assets/*" --cache-control "public, max-age=0, must-revalidate" --only-show-errors`);
-const inv = aws(`cloudfront create-invalidation --distribution-id ${dist.Id} --paths "/*"`);
-console.log(`Uploaded. CloudFront is refreshing (invalidation ${inv?.Invalidation?.Id}); the new pages show within a few minutes.`);
+// Pages are sent with max-age=0, so CloudFront checks the bucket on each visit anyway; the
+// invalidation only clears anything it still holds. A user without that permission still deploys.
+try {
+  const inv = aws(`cloudfront create-invalidation --distribution-id ${dist.Id} --paths "/*"`);
+  console.log(`Uploaded. CloudFront is refreshing (invalidation ${inv?.Invalidation?.Id}); the new pages show within a few minutes.`);
+} catch {
+  console.log('Uploaded. This AWS user may not clear the CloudFront cache, but pages are checked on every visit, so the new ones show within moments.');
+}
