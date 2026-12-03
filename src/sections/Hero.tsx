@@ -4,6 +4,8 @@ import { Sparkles } from '../components/Sparkles';
 import { gsap, useGSAP } from '../lib/motion';
 import { openServicesMenu } from '../lib/menu';
 import { useBookLink } from '../lib/booking';
+import { GoogleG, RatingStars } from '../components/ReviewCard';
+import { reviews } from '../data';
 
 // "Get your ___ ___." Only the two words flip. The line underneath explains the
 // treatment that phrase is promoting, drawn from the salon's own descriptions.
@@ -154,6 +156,13 @@ export function Hero() {
               See the menu
             </a>
           </div>
+          <a className="hero__proof hero__reveal" href={reviews.profileUrl} target="_blank" rel="noopener">
+            <GoogleG size={16} />
+            <RatingStars rating={reviews.rating} />
+            <span>
+              <b>{reviews.rating.toFixed(1)}</b> · {reviews.count} Google reviews
+            </span>
+          </a>
         </div>
       </div>
     </section>
