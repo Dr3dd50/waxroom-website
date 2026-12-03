@@ -418,6 +418,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  white-space: nowrap;
   margin-top: 1rem;
   font-size: 0.86rem;
   color: var(--muted);
@@ -476,12 +477,25 @@ h3 {
   }
 }
 @media (max-width: 600px) {
-  /* a smaller logo keeps the Google rating above the fold under the stacked buttons */
+  /* Keep the Google rating well clear of the bottom of the screen, where mobile
+     browsers put their toolbar (iOS Safari now floats it over the page): a smaller
+     logo, and the two buttons on one row instead of stacked. */
+  .hero:not(.hero--service) {
+    padding-top: 70px;
+  }
   .hero__logo {
-    width: 116px;
+    width: 92px;
+  }
+  .hero:not(.hero--service) .hero__ctas {
+    gap: 8px;
+  }
+  .hero:not(.hero--service) .hero__ctas .btn {
+    min-height: 44px;
+    padding-inline: 1em;
+    font-size: 0.9rem;
   }
   .hero__proof {
-    margin-top: 0.8rem;
+    margin-top: 0.6rem;
   }
   .hero__static {
     display: block;
@@ -491,9 +505,17 @@ h3 {
   }
   .hero__learn {
     min-height: 7.6em;
-    margin-bottom: 1.2rem;
+    margin-bottom: 1rem;
   }
   .hero__scroll {
+    display: none;
+  }
+}
+/* Short or very narrow phones can't fit the logo, title, explainer, buttons and rating
+   above the browser's toolbar. The header logo shows whenever the hero logo is out of
+   view (Nav.tsx), so the logo moves up there instead. */
+@media (max-width: 600px) and (max-height: 600px), (max-width: 340px) {
+  .hero__logo {
     display: none;
   }
 }

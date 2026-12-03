@@ -160,7 +160,7 @@ export function Hero() {
             <GoogleG size={16} />
             <RatingStars rating={reviews.rating} />
             <span>
-              <b>{reviews.rating.toFixed(1)}</b> from {reviews.count} Google reviews
+              <b>{reviews.rating.toFixed(1)}</b> · {reviews.count} Google reviews
             </span>
           </a>
         </div>
