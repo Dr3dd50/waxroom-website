@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SERVICE_GROUPS, groupHref, groupServices } from '../content/services';
-import { business, reviews } from '../data';
+import { business } from '../data';
 import { scrollToHash } from '../lib/motion';
 import { bookLink, useBookLink } from '../lib/booking';
 import { OPEN_SERVICES } from '../lib/menu';
@@ -14,32 +14,6 @@ const RIGHT = [
   ['#reviews', 'Reviews'],
   ['#visit', 'Visit'],
 ] as const;
-
-// Short, punchy lines from real 5-star Google reviews for the strip above the nav.
-const firstSentence = (t: string) => t.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? t;
-const SNIPPETS = reviews.reviews
-  .map((r) => ({ id: r.id, name: r.name, quote: firstSentence(r.text).trim() }))
-  .filter((r) => r.quote.length >= 28 && r.quote.length <= 110)
-  .slice(0, 14);
-
-function ReviewStrip() {
-  return (
-    <a className="strip" href={reviews.profileUrl} target="_blank" rel="noopener" aria-label={`Rated ${reviews.rating} from ${reviews.count} Google reviews`}>
-      <span className="strip__score">
-        <span className="stars" aria-hidden="true">★</span> {reviews.rating} · {reviews.count} Google reviews
-      </span>
-      <span className="strip__viewport" aria-hidden="true">
-        <span className="strip__track">
-          {[...SNIPPETS, ...SNIPPETS].map((s, i) => (
-            <span className="strip__item" key={`${s.id}-${i}`}>
-              <span className="stars">★★★★★</span> “{s.quote}” <b>{s.name}</b>
-            </span>
-          ))}
-        </span>
-      </span>
-    </a>
-  );
-}
 
 const nice = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase()) : n);
 const GROUPS = SERVICE_GROUPS.map((g) => ({ ...g, href: groupHref(g), services: groupServices(g, business.categories) }));
@@ -162,7 +136,6 @@ export function Nav({ isHome }: { isHome: boolean }) {
 
   return (
     <header className={`header ${scrolled || !isHome ? 'header--scrolled' : ''} ${open ? 'header--open' : ''}`}>
-      <ReviewStrip />
       <div className="nav">
         <button className="nav__toggle" aria-expanded={open} aria-controls="nav-links" aria-label="Menu" onClick={() => setOpen((o) => !o)}>
           <span />
