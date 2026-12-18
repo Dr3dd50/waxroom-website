@@ -61,6 +61,8 @@ console.log(`${rituals.length} rituals → src/data/rituals.json`);
 const offers = [];
 for (const [key, o] of Object.entries(bank.offers)) {
   if (o.status !== 'live') continue;
+  // a day special (one practitioner, named weekdays) has no page shape here yet; it is not a package
+  if (o.family === 'day_special') continue;
   const kind = o.family === 'new_client_ritual' ? 'ritual' : o.billing ? 'membership' : 'package';
   offers.push({
     key,
