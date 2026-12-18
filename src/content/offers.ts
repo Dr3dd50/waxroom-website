@@ -22,6 +22,8 @@ export type Offer = (typeof offerData.offers)[number] & {
   eligibility?: string;
   audience?: string;
   service?: string;
+  visits?: number;
+  withinMonths?: number | null;
 };
 
 export const OFFERS = offerData.offers as Offer[];
