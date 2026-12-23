@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlipWord, HALF_FLIP_MS } from '../components/FlipWord';
 import { Sparkles } from '../components/Sparkles';
+import { HeroProof } from '../components/HeroProof';
 import { gsap, useGSAP } from '../lib/motion';
 import { openServicesMenu } from '../lib/menu';
 import { useBookLink } from '../lib/booking';
@@ -153,6 +154,9 @@ export function Hero() {
             >
               See the menu
             </a>
+          </div>
+          <div className="hero__reveal">
+            <HeroProof />
           </div>
         </div>
       </div>

@@ -184,7 +184,6 @@ h3 {
   background: var(--honey-deep);
 }
 .header {
-  --strip-h: 36px;
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
@@ -203,74 +202,6 @@ h3 {
 .header--open {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-/* Review strip */
-.strip {
-  display: flex;
-  align-items: center;
-  height: var(--strip-h);
-  background: var(--ink);
-  color: var(--cream);
-  text-decoration: none;
-  font-size: 0.82rem;
-  overflow: hidden;
-}
-.strip__score {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  height: 100%;
-  padding: 0 1.1rem 0 var(--gutter);
-  font-weight: 600;
-  background: var(--ink);
-  position: relative;
-  z-index: 1;
-  box-shadow: 12px 0 12px -4px var(--ink);
-}
-.strip__viewport {
-  flex: 1;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-}
-.strip__track {
-  display: flex;
-  width: max-content;
-  animation: strip 120s linear infinite;
-}
-.strip:hover .strip__track {
-  animation-play-state: paused;
-}
-@keyframes strip {
-  to {
-    transform: translateX(-50%);
-  }
-}
-.strip__item {
-  white-space: nowrap;
-  padding-right: 3rem;
-  color: rgba(248, 241, 231, 0.85);
-}
-.strip__item .stars {
-  font-size: 0.75em;
-  margin-right: 0.3em;
-}
-.strip__item b {
-  font-weight: 600;
-  color: var(--honey-light);
-  margin-left: 0.3em;
-}
-@media (prefers-reduced-motion: reduce) {
-  .strip__track {
-    animation: none;
-  }
-}
-@media (max-width: 600px) {
-  .strip__score {
-    padding-right: 0.8rem;
-  }
 }
 
 /* Nav: links spread either side of a centred logo */
@@ -392,11 +323,11 @@ h3 {
     padding: 0 var(--gutter);
     gap: 0.6rem;
     background: var(--cream);
-    clip-path: circle(0% at 38px 68px);
+    clip-path: circle(0% at 38px 32px);
     transition: clip-path 0.7s var(--ease);
   }
   .header--open .nav__drawer {
-    clip-path: circle(150% at 38px 68px);
+    clip-path: circle(150% at 38px 32px);
   }
   .nav__drawer a {
     text-decoration: none;
@@ -411,7 +342,7 @@ h3 {
   min-height: calc(100svh - 4rem);
   display: grid;
   align-items: center;
-  padding: 128px 0 24px;
+  padding: 92px 0 24px;
   overflow: hidden;
   background: var(--cream);
   text-align: center;
@@ -483,6 +414,64 @@ h3 {
   justify-content: center;
   gap: 12px;
 }
+/* Google rating + one rotating quote, sitting quietly under the hero buttons */
+.hero-proof {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  margin-top: 1.6rem;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.hero-proof__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+.hero-proof__score b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hero-proof__score .rating-stars {
+  font-size: 0.9rem;
+}
+.hero-proof__count {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.3s;
+}
+.hero-proof:hover .hero-proof__count {
+  text-decoration-color: currentColor;
+}
+.hero-proof__quote {
+  display: block;
+  min-height: 1.5em;
+  max-width: 34rem;
+  font: italic 400 1rem/1.5 var(--serif);
+  color: var(--espresso-2);
+}
+.hero-proof__quote-text {
+  display: inline-block;
+  animation: proof-in 0.7s var(--ease) both;
+}
+.hero-proof__name {
+  font: 600 0.72rem/1 var(--sans);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--honey-deep);
+  margin-left: 0.4em;
+  white-space: nowrap;
+}
+@keyframes proof-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 .hero__scroll {
   position: absolute;
   left: 50%;
@@ -521,7 +510,7 @@ h3 {
 }
 @media (max-width: 960px) {
   .hero {
-    padding-top: 120px;
+    padding-top: 84px;
   }
 }
 @media (max-width: 600px) {
@@ -534,6 +523,25 @@ h3 {
   .hero__learn {
     min-height: 7.6em;
     margin-bottom: 1.2rem;
+  }
+  /* keep the buttons and the Google rating under them on the first screen */
+  .hero:not(.hero--service) .hero__logo {
+    width: 124px;
+  }
+  .hero:not(.hero--service) .hero__ctas {
+    gap: 8px;
+  }
+  .hero:not(.hero--service) .hero__ctas .btn {
+    padding-inline: 1.05em;
+    font-size: 0.9rem;
+  }
+  .hero-proof {
+    margin-top: 1.1rem;
+    gap: 0.3rem;
+  }
+  .hero-proof__quote {
+    font-size: 0.92rem;
+    min-height: 3em;
   }
   .hero__scroll {
     display: none;
@@ -1339,7 +1347,7 @@ h3 {
 
 /* ───────────────── Shared: anchors, Google rating ───────────────── */
 [id] {
-  scroll-margin-top: 120px;
+  scroll-margin-top: 84px;
 }
 .rating-stars {
   position: relative;
@@ -1486,7 +1494,7 @@ h3 {
 /* ───────────────── Service landing pages ───────────────── */
 .hero--service {
   min-height: auto;
-  padding: 170px 0 80px;
+  padding: 134px 0 80px;
 }
 .crumbs {
   font-size: 0.85rem;
@@ -1800,7 +1808,7 @@ h3 {
     grid-template-columns: 1fr;
   }
   .hero--service {
-    padding-top: 130px;
+    padding-top: 94px;
   }
 }
 
@@ -2076,7 +2084,7 @@ h3 {
   .nav__drawer {
     overflow-y: auto;
     justify-content: flex-start;
-    padding-top: 120px;
+    padding-top: 84px;
   }
 }
 
