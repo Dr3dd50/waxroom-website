@@ -5,6 +5,9 @@
 //
 //   npm run deploy:live            build, upload, refresh the CDN
 //   npm run deploy:live -- --check only show which distribution and bucket it would use
+//   npm run deploy:live -- --glossgenius
+//                                  build and upload with booking still on GlossGenius
+//                                  (skips the booking-system checks below)
 //
 // Needs the AWS CLI, signed in as a user that may write to that bucket and create
 // CloudFront invalidations. Works the same on Windows, macOS and Linux.
@@ -16,6 +19,8 @@ import { ensurePackages } from './ensure-packages.mjs';
 const DOMAIN = 'www.waxroomrichmond.com';
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
+const glossgenius = process.argv.includes('--glossgenius');
+const booking = glossgenius ? 'glossgenius' : 'native';
 
 function run(cmd, opts = {}) {
   const r = spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', stdio: opts.quiet ? 'pipe' : 'inherit', ...opts });
@@ -50,26 +55,33 @@ if (!origin) {
 }
 const bucket = origin.DomainName.replace(/\.s3([.-][a-z0-9-]+)*\.amazonaws\.com$/, '');
 const target = `s3://${bucket}${origin.OriginPath || ''}`;
-console.log(`${DOMAIN} → CloudFront ${dist.Id} → ${target}`);
+console.log(`${DOMAIN} → CloudFront ${dist.Id} → ${target} (booking: ${booking})`);
 if (check) process.exit(0);
 
-// Our own booking, once the booking system says it's open (the dashboard's switch from
-// GlossGenius); before that the site's Book buttons would lead nowhere.
-const live = await fetch(`${API}/api/public/config`).then((r) => r.json()).catch(() => null);
-if (live?.booking !== 'open') {
-  console.error(`The booking system at ${API} isn't open yet (${live ? `booking: ${live.booking}` : 'no answer'}). Switch over in the dashboard first.`);
-  process.exit(1);
-}
-// and it must already let www call it (the API from this code, deployed with `npx cdk deploy`)
-const pre = await fetch(`${API}/api/public/config`, { method: 'OPTIONS', headers: { Origin: `https://${DOMAIN}`, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } }).catch(() => null);
-if (pre?.headers.get('access-control-allow-origin') !== `https://${DOMAIN}`) {
-  console.error(`The booking system doesn't accept calls from ${DOMAIN} yet. Deploy it first: npm run build:native, npm run build:dashboard, npx cdk deploy.`);
-  process.exit(1);
+if (!glossgenius) {
+  // Our own booking, once the booking system says it's open (the dashboard's switch from
+  // GlossGenius); before that the site's Book buttons would lead nowhere.
+  const live = await fetch(`${API}/api/public/config`).then((r) => r.json()).catch(() => null);
+  if (live?.booking !== 'open') {
+    console.error(`The booking system at ${API} isn't open yet (${live ? `booking: ${live.booking}` : 'no answer'}). Switch over in the dashboard first.`);
+    process.exit(1);
+  }
+  // and it must already let www call it (the API from this code, deployed with `npx cdk deploy`)
+  const pre = await fetch(`${API}/api/public/config`, { method: 'OPTIONS', headers: { Origin: `https://${DOMAIN}`, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } }).catch(() => null);
+  if (pre?.headers.get('access-control-allow-origin') !== `https://${DOMAIN}`) {
+    console.error(`The booking system doesn't accept calls from ${DOMAIN} yet. Deploy it first: npm run build:native, npm run build:dashboard, npx cdk deploy.`);
+    process.exit(1);
+  }
 }
 ensurePackages(root); // after a git pull that added a package
-run('npm run build', { env: { ...process.env, VITE_BOOKING: 'native', VITE_API_URL: API } });
+// VITE_BOOKING is set either way, so a value left in the shell can't pick the mode. The
+// GlossGenius build is the plain `npm run build` the site had before, with no API address.
+const buildEnv = { ...process.env, VITE_BOOKING: booking };
+if (glossgenius) delete buildEnv.VITE_API_URL;
+else buildEnv.VITE_API_URL = API;
+run('npm run build', { env: buildEnv });
 const mode = JSON.parse(readFileSync(resolve(root, 'dist/booking-mode.json'), 'utf8')).booking;
-if (mode !== 'native') {
+if (mode !== booking) {
   console.error(`dist/ was built with ${mode} booking.`);
   process.exit(1);
 }
