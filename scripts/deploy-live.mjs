@@ -9,8 +9,8 @@
 //                                  build and upload with booking still on GlossGenius
 //                                  (skips the booking-system checks below)
 //
-// Needs the AWS CLI, signed in as a user that may write to that bucket and create
-// CloudFront invalidations. Works the same on Windows, macOS and Linux.
+// Needs the AWS CLI, signed in as a user that may write to that bucket (and, ideally,
+// create CloudFront invalidations). Works the same on Windows, macOS and Linux.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,6 +21,9 @@ const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 const glossgenius = process.argv.includes('--glossgenius');
 const booking = glossgenius ? 'glossgenius' : 'native';
+
+// Some environments keep the secret key as AWS_SECRET; the AWS CLI only reads AWS_SECRET_ACCESS_KEY.
+if (!process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_SECRET) process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET;
 
 function run(cmd, opts = {}) {
   const r = spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', stdio: opts.quiet ? 'pipe' : 'inherit', ...opts });
@@ -90,5 +93,11 @@ if (mode !== booking) {
 // Nothing is deleted, so a visitor mid-visit on the old pages still gets their files.
 run(`aws s3 sync dist/assets "${target}/assets" --cache-control "public, max-age=31536000, immutable" --only-show-errors`);
 run(`aws s3 sync dist "${target}" --exclude "assets/*" --cache-control "public, max-age=0, must-revalidate" --only-show-errors`);
-const inv = aws(`cloudfront create-invalidation --distribution-id ${dist.Id} --paths "/*"`);
-console.log(`Uploaded. CloudFront is refreshing (invalidation ${inv?.Invalidation?.Id}); the new pages show within a few minutes.`);
+// Pages are sent with max-age=0, so CloudFront checks the bucket on each visit anyway; the
+// invalidation only clears anything it still holds. A user without that permission still deploys.
+try {
+  const inv = aws(`cloudfront create-invalidation --distribution-id ${dist.Id} --paths "/*"`);
+  console.log(`Uploaded. CloudFront is refreshing (invalidation ${inv?.Invalidation?.Id}); the new pages show within a few minutes.`);
+} catch {
+  console.log('Uploaded. This AWS user may not clear the CloudFront cache, but pages are checked on every visit, so the new ones show within moments.');
+}

@@ -55,8 +55,10 @@ the staff distribution's `*.cloudfront.net` address. The full cutover above incl
 
 Not used: www stays on its original hosting. Since the switch, `npm run deploy:live`
 puts the website with our own booking there, and its pages call the API on the staff
-domain (`VITE_API_URL`, allowed by the API's CORS for the site's origin). `cdk.json`
-keeps `"booking": "native"` so the stack's own copy of the site matches.
+domain (`VITE_API_URL`, allowed by the API's CORS for the site's origin). Until then,
+`npm run deploy:live -- --glossgenius` puts it there with booking still on GlossGenius,
+as it is live today. `cdk.json` keeps `"booking": "native"` so the stack's own copy
+of the site matches.
 
 ## 3. Switching booking from GlossGenius to ours
 
