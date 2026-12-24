@@ -1,14 +1,13 @@
 // Put the website on www.waxroomrichmond.com as it is hosted today: the CloudFront
-// distribution that answers for the domain, and the S3 bucket behind it.
+// distribution that answers for the domain, and the S3 bucket behind it. Since the switch
+// from GlossGenius it's the version with our own booking, whose pages call the booking
+// system on the staff domain (www has no /api of its own).
 //
-// Booking stays on GlossGenius unless you ask for ours: the Book buttons link to
-// GlossGenius, exactly as the live site does now. With --native it's the version with our
-// own booking, whose pages call the booking system on the staff domain (www has no /api of
-// its own); use that only once the owner has switched over in the dashboard.
-//
-//   npm run deploy:live                 build with GlossGenius booking, upload, refresh the CDN
-//   npm run deploy:live -- --native     the same with our own booking (the switch)
-//   npm run deploy:live -- --check      only show which distribution and bucket it would use
+//   npm run deploy:live            build, upload, refresh the CDN
+//   npm run deploy:live -- --check only show which distribution and bucket it would use
+//   npm run deploy:live -- --glossgenius
+//                                  build and upload with booking still on GlossGenius
+//                                  (skips the booking-system checks below)
 //
 // Needs the AWS CLI, signed in as a user that may write to that bucket (and, ideally,
 // create CloudFront invalidations). Works the same on Windows, macOS and Linux.
@@ -20,8 +19,8 @@ import { ensurePackages } from './ensure-packages.mjs';
 const DOMAIN = 'www.waxroomrichmond.com';
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
-const native = process.argv.includes('--native');
-const booking = native ? 'native' : 'glossgenius';
+const glossgenius = process.argv.includes('--glossgenius');
+const booking = glossgenius ? 'glossgenius' : 'native';
 
 // Some environments keep the secret key as AWS_SECRET; the AWS CLI only reads AWS_SECRET_ACCESS_KEY.
 if (!process.env.AWS_SECRET_ACCESS_KEY && process.env.AWS_SECRET) process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET;
@@ -62,7 +61,7 @@ const target = `s3://${bucket}${origin.OriginPath || ''}`;
 console.log(`${DOMAIN} → CloudFront ${dist.Id} → ${target} (booking: ${booking})`);
 if (check) process.exit(0);
 
-if (native) {
+if (!glossgenius) {
   // Our own booking, once the booking system says it's open (the dashboard's switch from
   // GlossGenius); before that the site's Book buttons would lead nowhere.
   const live = await fetch(`${API}/api/public/config`).then((r) => r.json()).catch(() => null);
@@ -78,14 +77,15 @@ if (native) {
   }
 }
 ensurePackages(root); // after a git pull that added a package
-const env = { ...process.env };
-delete env.VITE_BOOKING;
-delete env.VITE_API_URL;
-if (native) Object.assign(env, { VITE_BOOKING: 'native', VITE_API_URL: API });
-run('npm run build', { env });
+// VITE_BOOKING is set either way, so a value left in the shell can't pick the mode. The
+// GlossGenius build is the plain `npm run build` the site had before, with no API address.
+const buildEnv = { ...process.env, VITE_BOOKING: booking };
+if (glossgenius) delete buildEnv.VITE_API_URL;
+else buildEnv.VITE_API_URL = API;
+run('npm run build', { env: buildEnv });
 const mode = JSON.parse(readFileSync(resolve(root, 'dist/booking-mode.json'), 'utf8')).booking;
 if (mode !== booking) {
-  console.error(`dist/ was built with ${mode} booking, not ${booking}.`);
+  console.error(`dist/ was built with ${mode} booking.`);
   process.exit(1);
 }
 
