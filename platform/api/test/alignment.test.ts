@@ -326,7 +326,8 @@ test('the import reads the right columns, names the team member, follows moves, 
   await seed(s2);
   await upgrade(s2);
   const day = nextWeekday(5);
-  const other = nextWeekday(6);
+  // the open day after it: around a Sunday, nextWeekday(5) and (6) can be the same day
+  const other = addDays(day, new Date(`${addDays(day, 1)}T12:00:00Z`).getUTCDay() === 0 ? 2 : 1);
   await importGlossGenius(s2, { clients: 'First Name,Last Name,Phone\nAmy,Ames,8045550501\nBo,Bell,8045550502\n' });
   const head = 'Created Date,Client,Phone,Service,Team Member,Date,Time,Duration,Status';
   const first = await importGlossGenius(s2, {

@@ -228,6 +228,45 @@ function ClientCard({ id, onChanged }: { id: string; onChanged: () => Promise<vo
                   <Left key={i.serviceId} label={svc(i.serviceId)} left={d.membershipLeft[i.serviceId] ?? 0} of={i.quantity} />
                 ))
               : null}
+            {c.membership?.firstChargeDay && membership ? (
+              <>
+                <dt>· First charge here</dt>
+                <dd>{dateShort(`${c.membership.firstChargeDay}T16:00:00Z`)}</dd>
+              </>
+            ) : null}
+            {c.packages
+              .filter((p) => Object.values(p.remaining).some((n) => n > 0) && (!p.expiresAt || p.expiresAt > now))
+              .map((p) => (
+                <Fragment key={p.boughtAt}>
+                  <dt>{boot.packages.find((k) => k.id === p.packageId)?.name ?? 'Package'}</dt>
+                  <dd>
+                    {Object.entries(p.remaining)
+                      .filter(([, n]) => n > 0)
+                      .map(([sid, n]) => `${n} ${svc(sid)}`)
+                      .join(', ')}{' '}
+                    left{p.expiresAt ? `, until ${when(new Date(Date.parse(p.expiresAt) - 1).toISOString())}` : ''}
+                    {owner && p.broughtOver ? (
+                      <>
+                        {' '}
+                        <button
+                          className="chip"
+                          onClick={async () => {
+                            setError('');
+                            try {
+                              await api(`/clients/${id}/packages/${encodeURIComponent(p.boughtAt)}`, undefined, 'DELETE');
+                              await load();
+                            } catch (e) {
+                              setError((e as Error).message);
+                            }
+                          }}
+                        >
+                          Entered by mistake
+                        </button>
+                      </>
+                    ) : null}
+                  </dd>
+                </Fragment>
+              ))}
             <dt>Account credit</dt>
             <dd>{money(c.credit)}</dd>
             {(c.perks ?? []).map((p) => (
@@ -245,6 +284,7 @@ function ClientCard({ id, onChanged }: { id: string; onChanged: () => Promise<vo
               {c.card ? 'Replace card' : 'Add card'}
             </button>
             {owner ? <MembershipPicker client={c} onDone={load} /> : null}
+            {owner ? <BringOver client={c} onDone={load} /> : null}
           </div>
           {cardMode ? <CardLink client={c} onClose={() => setCardMode(false)} /> : null}
         </section>
@@ -462,6 +502,101 @@ function MembershipPicker({ client, onDone }: { client: Client; onDone: () => Pr
       </select>
       {error ? <p className="form-error">{error}</p> : null}
     </div>
+  );
+}
+
+/** A membership or package they already have on GlossGenius, with what's left of it. */
+function BringOver({ client, onDone }: { client: Client; onDone: () => Promise<void> }) {
+  const boot = useBoot();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState('');
+  const [left, setLeft] = useState<Record<string, string>>({});
+  const [day, setDay] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!open)
+    return (
+      <button className="chip" onClick={() => setOpen(true)}>
+        Bring over from GlossGenius
+      </button>
+    );
+  const m = boot.memberships.find((x) => `m:${x.id}` === pick);
+  const p = boot.packages.find((x) => `p:${x.id}` === pick);
+  const items = m?.includes ?? p?.items ?? [];
+  const name = (sid: string) => nice(boot.services.find((s) => s.id === sid)?.name ?? 'Service');
+  const member = client.membership && client.membership.status !== 'cancelled';
+  return (
+    <form
+      className="new-client"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        const visitsLeft = Object.fromEntries(items.map((i) => [i.serviceId, Number(left[i.serviceId] || NaN)]));
+        try {
+          if (m) await api(`/clients/${client.id}/bring-membership`, { membershipId: m.id, nextBillingDay: day, visitsLeft, agreed });
+          else await api(`/clients/${client.id}/bring-package`, { packageId: p!.id, visitsLeft, expiresDay: day || null });
+          setOpen(false);
+          await onDone();
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <select value={pick} onChange={(e) => (setPick(e.target.value), setLeft({}), setDay(''), setAgreed(false))} aria-label="Membership or package">
+        <option value="" disabled>
+          What do they have?
+        </option>
+        {member ? null : (
+          <optgroup label="Memberships">
+            {boot.memberships.map((x) => (
+              <option key={x.id} value={`m:${x.id}`}>
+                {x.name} · {money(x.price)}/mo
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label="Packages">
+          {boot.packages.map((x) => (
+            <option key={x.id} value={`p:${x.id}`}>
+              {x.name}
+            </option>
+          ))}
+        </optgroup>
+      </select>
+      {items.map((i) => (
+        <label className="field" key={i.serviceId}>
+          {name(i.serviceId)} visits left{m ? ' this month' : ''} (of {i.quantity})
+          <input type="number" min="0" max={i.quantity} step="1" required value={left[i.serviceId] ?? ''} onChange={(e) => setLeft({ ...left, [i.serviceId]: e.target.value })} />
+        </label>
+      ))}
+      {m || p ? (
+        <label className="field">
+          {m ? 'Next GlossGenius billing day' : 'Expires (leave empty if it doesn’t)'}
+          <input type="date" required={!!m} value={day} onChange={(e) => setDay(e.target.value)} />
+        </label>
+      ) : null}
+      {m ? (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {client.first} agreed to be charged {money(m.price)} a month here from that day
+          </label>
+          <p className="muted small">Nothing is charged until then. Cancel their GlossGenius membership today, or they’ll be billed twice.</p>
+        </>
+      ) : null}
+      {error ? <p className="form-error">{error}</p> : null}
+      <div className="row-actions">
+        <button className="btn btn--dark" disabled={busy || !(m || p) || (!!m && !agreed)}>
+          {m ? 'Bring over membership' : 'Add package'}
+        </button>
+        <button type="button" className="linkish" onClick={() => setOpen(false)}>
+          Close
+        </button>
+      </div>
+    </form>
   );
 }
 

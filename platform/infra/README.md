@@ -111,6 +111,12 @@ The switch (all at once):
    Choose there whether appointments brought over from GlossGenius get our
    reminders; if so, turn off GlossGenius's reminders and rebooking emails first.
 
+Members and packages aren't in GlossGenius's exports. Enter each one on the client's card
+(Clients → the client → Bring over from GlossGenius) with the visits they have left. Packages
+can go in any time. A membership goes in after the switch, once the client has saved a card
+here: it charges nothing until the billing day you enter. Cancel it in GlossGenius the same
+day, or the client is billed twice.
+
 The same import runs from the command line:
 `npm run import:glossgenius -- --clients … --appointments …` with `TABLE_NAME` set.
 

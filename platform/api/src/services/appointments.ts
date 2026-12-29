@@ -425,7 +425,7 @@ export async function membershipVisitsLeft(store: Store, client: Client, service
   const used = (await store.range<Appointment>('appointments', since, '9999')).filter(
     (a) => a.clientId === client.id && a.serviceId === serviceId && a.checkout?.membershipUsed,
   ).length;
-  return Math.max(0, inc.quantity - used);
+  return Math.max(0, inc.quantity - used - (client.membership.usedBefore?.[serviceId] ?? 0));
 }
 
 export type CheckoutInput = { tip: number; method: Checkout['method']; useCredit: boolean; useMembership: boolean; price?: number; staffId: string };

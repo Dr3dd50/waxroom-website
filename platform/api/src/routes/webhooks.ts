@@ -19,7 +19,8 @@ type StripeObject = {
   status?: string;
   amount?: number;
   amount_paid?: number;
-  period_start?: number;
+  created?: number;
+  lines?: { data?: { period?: { start?: number } }[] };
   subscription?: string | { id: string } | null;
   parent?: { subscription_details?: { subscription?: string | { id: string } } } | null;
   metadata?: Record<string, string>;
@@ -75,7 +76,17 @@ export async function handleStripeEvent(store: Store, type: string, obj: StripeO
     if (!client?.membership) return;
     if (type === 'invoice.paid') {
       client.membership.status = 'active';
-      client.membership.periodStart = new Date((obj.period_start ?? Date.now() / 1000) * 1000).toISOString();
+      // the $0 invoice of a member brought over from GlossGenius: nothing paid, no new month
+      if (obj.amount_paid === 0) {
+        await store.put('clients', client);
+        return;
+      }
+      // The month just paid for. The invoice's own period_start looks back at the month
+      // before, which would count last month's visits against this one; the line has the right one.
+      const starts = (obj.lines?.data ?? []).map((l) => l.period?.start ?? 0);
+      client.membership.periodStart = new Date((Math.max(0, ...starts) || obj.created || Date.now() / 1000) * 1000).toISOString();
+      delete client.membership.usedBefore;
+      delete client.membership.firstChargeDay;
       const m = await store.get<Membership>('memberships', client.membership.membershipId);
       // the first month was recorded under its invoice id when they joined; renewals are new invoices
       if (obj.id)

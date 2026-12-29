@@ -52,7 +52,7 @@ globalThis.fetch = (async (input: any, init?: any) => {
   if (method === 'POST' && p === '/v1/refunds') return json(200, { id: `re_${++n}`, object: 'refund' });
   if (method === 'POST' && p === '/v1/prices') return json(200, { id: `price_${++n}`, object: 'price' });
   if (method === 'POST' && p === '/v1/subscriptions')
-    return json(200, { id: `sub_${++n}`, object: 'subscription', status: 'active', latest_invoice: { id: `in_${n}`, object: 'invoice', payment_intent: { id: `pi_sub_${n}`, status: 'succeeded' } } });
+    return json(200, { id: `sub_${++n}`, object: 'subscription', status: form.has('trial_end') ? 'trialing' : 'active', latest_invoice: { id: `in_${n}`, object: 'invoice', payment_intent: { id: `pi_sub_${n}`, status: 'succeeded' } } });
   return json(404, { error: { type: 'invalid_request_error', message: `fake Stripe has no ${method} ${p}` } });
 }) as typeof fetch;
 
@@ -207,4 +207,88 @@ test('Stripe isn’t called before the switch from GlossGenius, keys or not', as
   await assert.rejects(() => payments.ensureCustomer({ id: 'x', first: 'A', last: 'B', phone: '+18045550413', email: '' } as any), /switch over from GlossGenius/);
   assert.equal(reqs.length, n);
   await store.put('settings', { ...s, switchover: { done: true } });
+});
+
+// ── moving members and refunds off GlossGenius ──
+const { hashPassword } = await import('../src/seed');
+let ownerCookie = '';
+async function owner(method: string, path: string, body?: unknown) {
+  if (!ownerCookie) {
+    const o = (await store.list<any>('staff')).find((x) => x.role === 'owner');
+    await store.put('staff', { ...o, passwordHash: hashPassword('owner-pass-123') });
+    const res = await app.request('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: o.email, password: 'owner-pass-123' }) });
+    ownerCookie = res.headers.get('set-cookie')!.split(';')[0];
+  }
+  return call(method, `/staff${path}`, body, { cookie: ownerCookie });
+}
+const member = async (id: string, card = true) => {
+  await store.put('clients', { id, first: 'Gia', last: 'Gloss', phone: `+1804555${id.slice(-4)}`, email: '', notes: '', createdAt: '2026-01-01T00:00:00.000Z', smsReminders: false, smsMarketing: false, credit: 0, referralCode: `GIA${id}`, ...(card ? { customerId: 'cus_gia', card: { brand: 'Visa', last4: '4242', paymentMethodId: 'pm_4242' } } : {}) });
+  return id;
+};
+
+test('a GlossGenius member comes over with no charge until their billing day, and the visits they have left', async () => {
+  const m = (await store.list<any>('memberships')).find((x) => x.name === 'Wax and Steam Pass');
+  const id = await member('gia-0420');
+  const day = addDays(zoned(new Date()).day, 12);
+  const [a, b] = m.includes;
+  const body = { membershipId: m.id, nextBillingDay: day, visitsLeft: { [a.serviceId]: 1, [b.serviceId]: 0 }, agreed: true };
+  for (const wrong of [{ agreed: false }, { nextBillingDay: zoned(new Date()).day }, { nextBillingDay: addDays(day, 40) }, { visitsLeft: { [a.serviceId]: 99, [b.serviceId]: 0 } }, { visitsLeft: {} }])
+    assert.equal((await owner('POST', `/clients/${id}/bring-membership`, { ...body, ...wrong })).status, 400, JSON.stringify(wrong));
+  assert.equal((await owner('POST', `/clients/${await member('gia-0421', false)}/bring-membership`, body)).status, 400, 'needs a card');
+  const from = reqs.length;
+  const both = await Promise.all([owner('POST', `/clients/${id}/bring-membership`, body), owner('POST', `/clients/${id}/bring-membership`, body)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400], 'a double tap starts one');
+  const made = reqs.slice(from).filter((r) => r.path === '/v1/subscriptions');
+  assert.equal(made.length, 1);
+  assert.equal(zoned(new Date(Number(made[0].form.get('trial_end')) * 1000).toISOString()).day, day);
+  assert.ok(!reqs.slice(from).some((r) => r.path === '/v1/payment_intents'));
+  const paid = async () => (await store.list<any>('payments')).filter((p) => p.clientId === id);
+  const left = async () => (await owner('GET', `/clients/${id}`)).json.membershipLeft;
+  assert.deepEqual(await left(), { [a.serviceId]: 1, [b.serviceId]: 0 });
+  // Stripe's $0 invoice for the wait: no payment, no fresh visits
+  const sub = (await store.get<any>('clients', id)).membership.subscriptionId;
+  const now = Math.floor(Date.now() / 1000);
+  await webhook('invoice.paid', { id: 'in_zero', object: 'invoice', subscription: sub, amount_paid: 0, period_start: now, lines: { data: [{ period: { start: now } }] } });
+  assert.equal((await paid()).length, 0);
+  assert.deepEqual(await left(), { [a.serviceId]: 1, [b.serviceId]: 0 });
+  // the billing day: the month is paid for, and every visit is back
+  await webhook('invoice.paid', { id: 'in_first', object: 'invoice', subscription: sub, amount_paid: m.price, period_start: now - 12 * 86400, lines: { data: [{ period: { start: now + 5 } }] } });
+  assert.equal((await paid()).length, 1);
+  assert.equal((await store.get<any>('clients', id)).membership.periodStart, new Date((now + 5) * 1000).toISOString(), 'the month paid for, not the one before');
+  assert.deepEqual(await left(), { [a.serviceId]: a.quantity, [b.serviceId]: b.quantity });
+});
+
+test('a GlossGenius package comes over with its visits left and no payment, and can be taken back', async () => {
+  const p = (await store.list<any>('packages')).find((x) => x.name === 'Brazilian Bundle');
+  const id = await member('gia-0422');
+  const sid = p.items[0].serviceId;
+  const body = { packageId: p.id, visitsLeft: { [sid]: 2 }, expiresDay: addDays(zoned(new Date()).day, 60) };
+  assert.equal((await owner('POST', `/clients/${id}/bring-package`, { ...body, visitsLeft: { [sid]: 0 } })).status, 400);
+  assert.equal((await owner('POST', `/clients/${id}/bring-package`, { ...body, expiresDay: '2020-01-01' })).status, 400);
+  const r = await owner('POST', `/clients/${id}/bring-package`, body);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.packages[0].remaining[sid], 2);
+  assert.ok(!(await store.list<any>('payments')).some((x) => x.clientId === id));
+  const gone = await owner('DELETE', `/clients/${id}/packages/${encodeURIComponent(r.json.packages[0].boughtAt)}`);
+  assert.deepEqual([gone.status, gone.json.packages.length], [200, 0]);
+});
+
+test('refunds: part, then the rest, never more than was paid, and only once on a double tap', async () => {
+  const pay = { id: `${new Date().toISOString()}_rf`, at: new Date().toISOString(), clientId: await member('gia-0423'), kind: 'checkout', amount: 6500, tip: 1300, method: 'card', status: 'paid', providerId: 'pi_rf', simulated: false };
+  await store.put('payments', pay);
+  const path = `/payments/${encodeURIComponent(pay.id)}/refund`;
+  const sent = () => reqs.filter((r) => r.path === '/v1/refunds' && r.form.get('payment_intent') === 'pi_rf').map((r) => Number(r.form.get('amount')));
+  assert.equal((await call('POST', `/staff${path}`, { amount: 100 })).status, 401);
+  assert.equal((await owner('POST', path, { amount: 7801 })).status, 400);
+  assert.equal((await owner('POST', path, { amount: 1000 })).status, 200);
+  const rest = await Promise.all([owner('POST', path, { amount: 6800 }), owner('POST', path, { amount: 6800 })]);
+  assert.deepEqual(rest.map((r) => r.status).sort(), [200, 400]);
+  assert.deepEqual(sent(), [1000, 6800]);
+  const row = (await owner('GET', '/payments')).json.find((p: any) => p.id === pay.id);
+  assert.equal(row.refundable, 0);
+  // cash: recorded, Stripe not asked
+  const n = reqs.length;
+  await store.put('payments', { ...pay, id: `${pay.id}c`, method: 'cash', providerId: undefined });
+  assert.equal((await owner('POST', `/payments/${encodeURIComponent(`${pay.id}c`)}/refund`, { amount: 500 })).status, 200);
+  assert.equal(reqs.length, n);
 });

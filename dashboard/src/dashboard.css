@@ -430,6 +430,9 @@ code {
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
 }
+.stats--5 {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
 .stats--3 {
   grid-template-columns: repeat(3, 1fr);
 }

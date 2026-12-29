@@ -37,7 +37,8 @@ export type Client = {
   notes: string;
   credit: number;
   card: string | null;
-  membership?: { membershipId: string; since: string; status: string; periodStart: string };
+  membership?: { membershipId: string; since: string; status: string; periodStart: string; firstChargeDay?: string };
+  packages: { packageId: string; boughtAt: string; expiresAt: string | null; remaining: Record<string, number>; broughtOver?: boolean }[];
   smsReminders: boolean;
   /** Can't book online. */
   banned?: { at: string; source: 'glossgenius' | 'desk'; by?: string };
