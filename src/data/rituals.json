@@ -14,8 +14,10 @@
       "deposit": 1000,
       "arithmetic": "$65 + $40",
       "includes": "Brazilian and a complimentary V-Steam (up to 1 hour)",
-      "eligibility": "new to this service",
-      "visitMinutes": 60
+      "eligibility": "new to this service · 3 visits at this price within 3 months",
+      "visitMinutes": 60,
+      "visits": 3,
+      "withinMonths": 3
     },
     {
       "key": "jet_plasma_facial_ritual",
@@ -29,7 +31,9 @@
       "arithmetic": "$275 + $40",
       "includes": "Jet Plasma Facial and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 75
+      "visitMinutes": 75,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_body_ritual",
@@ -43,7 +47,9 @@
       "arithmetic": "$375 + $40",
       "includes": "Jet Plasma Body and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 75
+      "visitMinutes": 75,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_hair_ritual",
@@ -57,7 +63,9 @@
       "arithmetic": "$375 + $40",
       "includes": "Jet Plasma Hair Restoration and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 75
+      "visitMinutes": 75,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_eye_ritual",
@@ -71,7 +79,9 @@
       "arithmetic": "$75 + $40",
       "includes": "Jet Plasma Eye and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 45
+      "visitMinutes": 45,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "biorepeel_ritual",
@@ -85,7 +95,9 @@
       "arithmetic": "$175 + $40",
       "includes": "BioRePeel and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 75
+      "visitMinutes": 75,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "lash_full_set_ritual",
@@ -99,7 +111,9 @@
       "arithmetic": "$200 + $40",
       "includes": "Lash full set and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 135
+      "visitMinutes": 135,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "brazilian_underarm_ritual",
@@ -113,7 +127,9 @@
       "arithmetic": "$90 + $40",
       "includes": "Brazilian and underarm wax and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 45
+      "visitMinutes": 45,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "brow_lamination_ritual",
@@ -127,7 +143,9 @@
       "arithmetic": "$60 + $40",
       "includes": "Brow lamination and wax and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 45
+      "visitMinutes": 45,
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "vajacial_ritual",
@@ -141,7 +159,9 @@
       "arithmetic": "$50 + $40",
       "includes": "Vajacial and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "visitMinutes": 75
+      "visitMinutes": 75,
+      "visits": 1,
+      "withinMonths": null
     }
   ]
 }

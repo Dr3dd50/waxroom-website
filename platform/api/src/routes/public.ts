@@ -18,6 +18,7 @@ import { grantPackage } from '../services/clients';
 import { switched, withLock } from '../services/switchover';
 import { readTracking, requestInfo, sendMetaEvent } from '../services/meta';
 import { config } from '../config';
+import ritualBank from '../../../../src/data/rituals.json';
 
 /** Where on our site an event happened, for Meta: only our own pages are accepted. */
 function pageUrl(raw: unknown, fallback: string) {
@@ -66,14 +67,30 @@ export function calendarRoutes(store: Store) {
   return r;
 }
 
-/** A ritual is for a client new to its service: anyone who has had it (or the ritual) books the service itself. */
-async function ritualAllowed(store: Store, client: Client, service: Service) {
+/**
+ * A ritual is for a client new to its service: anyone who has had the service itself books the service.
+ * A ritual may cover more than one visit (the bank's `visits`, each paid at its visit), all within
+ * `withinMonths` of the first ritual visit (owner, 2026-12-18: the New Client Ritual is 3 visits in 3 months).
+ */
+async function ritualAllowed(store: Store, client: Client, service: Service, start: string) {
   if (!service.ritualOf) return;
   const base = await store.get<Service>('services', service.ritualOf);
-  const had = (await store.list<Appointment>('appointments')).some(
-    (a) => a.clientId === client.id && (a.serviceId === service.ritualOf || a.serviceId === service.id) && a.status !== 'cancelled' && a.status !== 'no-show' && a.deposit?.status !== 'pending',
-  );
-  if (had) throw new HttpError(409, `The ${nice(service.name)} is for your first ${nice(base?.name ?? 'visit')}. You can book the ${nice(base?.name ?? 'service')} itself instead.`);
+  const terms = ritualBank.rituals.find((r) => r.service.toLowerCase() === (base?.name ?? '').toLowerCase());
+  const visits = terms?.visits ?? 1;
+  const months = terms?.withinMonths ?? null;
+  const counts = (a: Appointment) => a.clientId === client.id && a.status !== 'cancelled' && a.status !== 'no-show' && a.deposit?.status !== 'pending';
+  const appts = (await store.list<Appointment>('appointments')).filter(counts);
+  const hadService = appts.some((a) => a.serviceId === service.ritualOf);
+  const used = appts.filter((a) => a.serviceId === service.id).sort((x, y) => x.start.localeCompare(y.start));
+  const svc = nice(base?.name ?? 'service');
+  const instead = `You can book the ${svc} itself instead.`;
+  if (hadService || (used.length && visits <= 1)) throw new HttpError(409, `The ${nice(service.name)} is for your first ${nice(base?.name ?? 'visit')}. ${instead}`);
+  if (used.length >= visits) throw new HttpError(409, `You've used all ${visits} visits of your ${nice(service.name)}. ${instead}`);
+  if (used.length && months) {
+    const until = new Date(used[0].start);
+    until.setMonth(until.getMonth() + months);
+    if (new Date(start) > until) throw new HttpError(409, `Your ${nice(service.name)} visits were for the ${months} months after your first one. ${instead}`);
+  }
 }
 
 export function publicRoutes(store: Store) {
@@ -211,7 +228,7 @@ export function publicRoutes(store: Store) {
     const client = await store.get<Client>('clients', b.clientId);
     const service = await store.get<Service>('services', b.serviceId);
     if (!client || !service || !service.bookableOnline) throw bad('Something went wrong. Please start again.');
-    await ritualAllowed(store, client, service);
+    await ritualAllowed(store, client, service, b.start);
     client.card = await payments.finishCardSetup(b.setupId, b.simulatedCard);
     await store.put('clients', client);
     // only times the booking page could have offered: hours, availability, lead time, time off

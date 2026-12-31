@@ -95,11 +95,16 @@ export function OfferPage({ offer: o }: { offer: Offer }) {
       </section>
     );
 
+  // a ritual can cover several visits, each paid at its visit, within a window from the first (owner, 2026-12-18)
+  const multi = o.kind === 'ritual' && (o.visits ?? 1) > 1 && !!o.withinMonths;
+  const visitsWord = (['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][o.visits ?? 1] ?? String(o.visits));
+
   // who it's for, and the terms, in the bank's own words and figures
   const terms: string[] =
     o.kind === 'ritual'
       ? [
           `For your first ${label} with us. If you’ve had a ${label} here before, book the ${label} itself.`,
+          ...(multi ? [`${visitsWord} visits at ${dollars(o.price)} each, within ${o.withinMonths} months of your first. You pay at each visit, nothing up front.`] : []),
           ...(o.deposit ? [`${dollars(o.deposit)} deposit when you book; it comes off your total.`] : []),
           'Your V-Steam is up to an hour, at the same visit. Stay as long as you like.',
         ]
@@ -123,7 +128,10 @@ export function OfferPage({ offer: o }: { offer: Offer }) {
   const faqs: Faq[] = [
     ...(o.kind === 'ritual'
       ? [
-          { q: `Who is the ${o.name} for?`, a: `Anyone new to ${label} at The Wax Room. It’s priced for your first one; if you’ve had a ${label} with us before, book the ${label} itself.` },
+          multi
+            ? { q: `Who is the ${o.name} for?`, a: `Anyone new to ${label} at The Wax Room. Your first ${label} starts it, and you get ${visitsWord.toLowerCase()} visits at ${dollars(o.price)} each within ${o.withinMonths} months of that first one. If you’ve had a ${label} with us before, book the ${label} itself.` }
+            : { q: `Who is the ${o.name} for?`, a: `Anyone new to ${label} at The Wax Room. It’s priced for your first one; if you’ve had a ${label} with us before, book the ${label} itself.` },
+          ...(multi ? [{ q: 'Do I pay for all the visits up front?', a: `No. Each visit is ${dollars(o.price)}, paid at that visit.` }] : []),
           ...(o.deposit ? [{ q: 'Is there a deposit?', a: `Yes, ${dollars(o.deposit)} when you book. It comes off your total at your visit.` }] : []),
           { q: 'Is the V-Steam a medical treatment?', a: 'No. We offer it as a relaxation and self-care ritual, not as a treatment for any condition. Please see your healthcare provider for medical concerns.' },
         ]
@@ -207,7 +215,7 @@ export function OfferPage({ offer: o }: { offer: Offer }) {
             <div className="price__row">
               <h3 className="price__name">{o.kind === 'membership' ? o.name : 'Your price'}</h3>
               <span className="price__dots" aria-hidden="true" />
-              <span className="price__meta">{o.kind === 'ritual' ? 'first visit' : o.kind === 'membership' ? 'monthly' : 'paid once'}</span>
+              <span className="price__meta">{o.kind === 'ritual' ? (multi ? `a visit, ${(o.visits ?? 1)} in ${o.withinMonths} months` : 'first visit') : o.kind === 'membership' ? 'monthly' : 'paid once'}</span>
               <span className="price__amt">
                 {dollars(o.price)}
                 {o.kind === 'membership' ? '/mo' : ''}

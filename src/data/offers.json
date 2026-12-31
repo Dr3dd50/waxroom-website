@@ -11,8 +11,10 @@
       "arithmetic": "$65 + $40",
       "deposit": 1000,
       "includes": "Brazilian and a complimentary V-Steam (up to 1 hour)",
-      "eligibility": "new to this service",
-      "service": "Brazilian"
+      "eligibility": "new to this service · 3 visits at this price within 3 months",
+      "service": "Brazilian",
+      "visits": 3,
+      "withinMonths": 3
     },
     {
       "key": "jet_plasma_facial_ritual",
@@ -25,7 +27,9 @@
       "deposit": 5000,
       "includes": "Jet Plasma Facial and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Jet Plasma Facial"
+      "service": "Jet Plasma Facial",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_body_ritual",
@@ -38,7 +42,9 @@
       "deposit": 7500,
       "includes": "Jet Plasma Body and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Jet Plasma Body Treatment"
+      "service": "Jet Plasma Body Treatment",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_hair_ritual",
@@ -51,7 +57,9 @@
       "deposit": 7500,
       "includes": "Jet Plasma Hair Restoration and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Jet Plasma Hair Restoration"
+      "service": "Jet Plasma Hair Restoration",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "jet_plasma_eye_ritual",
@@ -64,7 +72,9 @@
       "deposit": 1500,
       "includes": "Jet Plasma Eye and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Jet Plasma Eye Treatment"
+      "service": "Jet Plasma Eye Treatment",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "biorepeel_ritual",
@@ -77,7 +87,9 @@
       "deposit": 3500,
       "includes": "BioRePeel and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Biorepeel"
+      "service": "Biorepeel",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "lash_full_set_ritual",
@@ -90,7 +102,9 @@
       "deposit": 4000,
       "includes": "Lash full set and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Full Set of Lash Extensions"
+      "service": "Full Set of Lash Extensions",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "brazilian_underarm_ritual",
@@ -103,7 +117,9 @@
       "deposit": 1000,
       "includes": "Brazilian and underarm wax and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Brazilian And Underarm Wax"
+      "service": "Brazilian And Underarm Wax",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "brow_lamination_ritual",
@@ -116,7 +132,9 @@
       "deposit": 1000,
       "includes": "Brow lamination and wax and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Brow Lamination and Wax"
+      "service": "Brow Lamination and Wax",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "vajacial_ritual",
@@ -129,7 +147,9 @@
       "deposit": 1000,
       "includes": "Vajacial and a complimentary V-Steam (up to 1 hour)",
       "eligibility": "new to this service",
-      "service": "Vajacial"
+      "service": "Vajacial",
+      "visits": 1,
+      "withinMonths": null
     },
     {
       "key": "monthly_cookie_club",

@@ -411,6 +411,39 @@ test('each ritual is bookable as the service plus 15 minutes (the steam is up to
   assert.equal((await store.list<any>('services')).filter((s: any) => s.ritualOf).length, 10);
 });
 
+test('the New Client Ritual is 3 visits at the ritual price within 3 months of the first (owner, 2026-12-18)', async () => {
+  const cat = (await call('GET', '/public/catalog')).json;
+  const brazilian = cat.services.find((s: any) => s.name === 'Brazilian' && !s.ritualOf);
+  const ritual = cat.services.find((s: any) => s.ritualOf === brazilian.id);
+  assert.ok(ritual, 'the New Client Ritual is bookable');
+  const phone = '804-555-0341';
+  const first = await bookOnline(ritual, phone, 'Ree', nextWeekday(20));
+  assert.equal(first.status, 200, JSON.stringify(first.json));
+  const second = await bookOnline(ritual, phone, 'Ree', nextWeekday(21));
+  assert.equal(second.status, 200, JSON.stringify(second.json));
+  const third = await bookOnline(ritual, phone, 'Ree', nextWeekday(22));
+  assert.equal(third.status, 200, JSON.stringify(third.json));
+  const fourth = await bookOnline(ritual, phone, 'Ree', nextWeekday(23));
+  assert.equal(fourth.status, 409);
+  assert.match(fourth.json.error, /all 3 visits.*book the brazilian itself/i);
+
+  // the window: a first ritual visit four months ago leaves no ritual visits now
+  const late = await bookOnline(ritual, '804-555-0342', 'Lee', nextWeekday(20));
+  assert.equal(late.status, 200, JSON.stringify(late.json));
+  const appt = (await store.list<any>('appointments')).find((a: any) => a.clientId === late.clientId && a.status !== 'cancelled');
+  const past = new Date(appt.start); past.setMonth(past.getMonth() - 4);
+  await store.put('appointments', { ...appt, start: past.toISOString(), status: 'completed' });
+  const again = await bookOnline(ritual, '804-555-0342', 'Lee', nextWeekday(21));
+  assert.equal(again.status, 409);
+  assert.match(again.json.error, /3 months after your first/i);
+
+  // someone who has had the Brazilian itself books the Brazilian
+  const regular = await bookOnline(brazilian, '804-555-0343', 'Bea', nextWeekday(20));
+  assert.equal(regular.status, 200, JSON.stringify(regular.json));
+  const nope = await bookOnline(ritual, '804-555-0343', 'Bea', nextWeekday(21));
+  assert.equal(nope.status, 409);
+});
+
 test('a ritual is only for a client new to that service, and their follow-up is for the service itself', async () => {
   const cat = (await call('GET', '/public/catalog')).json;
   const ritual = cat.services.find((s: any) => s.name === 'Vajacial Ritual');

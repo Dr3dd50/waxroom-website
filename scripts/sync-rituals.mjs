@@ -37,6 +37,9 @@ for (const [key, o] of Object.entries(bank.offers)) {
     includes: o.includes,
     eligibility: o.eligibility,
     visitMinutes: o.visit_minutes ?? null,
+    // how many visits the ritual price covers, each paid at its visit, and the window from the first (owner, 2026-12-18)
+    visits: o.visits ?? 1,
+    withinMonths: o.within_months ?? null,
   });
 }
 const out = {
@@ -58,6 +61,8 @@ console.log(`${rituals.length} rituals → src/data/rituals.json`);
 const offers = [];
 for (const [key, o] of Object.entries(bank.offers)) {
   if (o.status !== 'live') continue;
+  // a day special (one practitioner, named weekdays) has no page shape here yet; it is not a package
+  if (o.family === 'day_special') continue;
   const kind = o.family === 'new_client_ritual' ? 'ritual' : o.billing ? 'membership' : 'package';
   offers.push({
     key,
@@ -73,7 +78,7 @@ for (const [key, o] of Object.entries(bank.offers)) {
     includes: o.includes,
     ...(o.eligibility ? { eligibility: o.eligibility } : {}),
     ...(o.audience ? { audience: o.audience } : {}),
-    ...(kind === 'ritual' ? { service: find(o.service).name } : {}),
+    ...(kind === 'ritual' ? { service: find(o.service).name, visits: o.visits ?? 1, withinMonths: o.within_months ?? null } : {}),
   });
 }
 writeFileSync(

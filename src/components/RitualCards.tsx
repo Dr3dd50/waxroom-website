@@ -11,7 +11,9 @@ export function RitualCard({ r, className = '', ...rest }: { r: Ritual; classNam
       <h3>{r.name}</h3>
       <p>{r.includes}.</p>
       <p className="card__fine">
-        For your first {r.label}. {r.arithmetic ? <>A {dollars(r.value)} value ({r.arithmetic}).</> : <>Valued at {dollars(r.value)}.</>} {dollars(r.deposit)} deposit to book.
+        For your first {r.label}.{' '}
+        {r.visits > 1 && r.withinMonths ? <>{r.visits} visits at {dollars(r.price)} each, within {r.withinMonths} months.{' '}</> : null}
+        {r.arithmetic ? <>A {dollars(r.value)} value ({r.arithmetic}).</> : <>Valued at {dollars(r.value)}.</>} {dollars(r.deposit)} deposit to book.
       </p>
       <p className="card__price">
         {dollars(r.price)}
