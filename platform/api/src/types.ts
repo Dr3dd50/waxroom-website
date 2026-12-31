@@ -104,8 +104,12 @@ export type Client = {
   credit: number;
   referralCode: string;
   referredBy?: string;
-  membership?: { membershipId: string; since: string; status: 'pending' | 'active' | 'past_due' | 'cancelled'; subscriptionId?: string; periodStart: string };
-  packages?: { packageId: string; boughtAt: string; expiresAt: string | null; remaining: Record<string, number> }[];
+  membership?: { membershipId: string; since: string; status: 'pending' | 'active' | 'past_due' | 'cancelled'; subscriptionId?: string; periodStart: string;
+    /** Brought over from GlossGenius: visits already used there this month, until the first charge here. */
+    usedBefore?: Record<string, number>;
+    /** Brought over: the day of the first charge here. */
+    firstChargeDay?: string };
+  packages?: { packageId: string; boughtAt: string; expiresAt: string | null; remaining: Record<string, number>; /** Bought on GlossGenius and entered here. */ broughtOver?: boolean }[];
   lastVisitAt?: string;
   rebookNudgedFor?: string;
   /** The last time they were asked to rate a visit, and the visit waiting on their reply. */
@@ -218,6 +222,9 @@ export type Payment = {
   simulated: boolean;
   staffId?: string;
   error?: string;
+  /** On a refund from the Payments page: the payment it returns, and who gave it. */
+  refundOf?: string;
+  refundedBy?: string;
 };
 
 export type Settings = {

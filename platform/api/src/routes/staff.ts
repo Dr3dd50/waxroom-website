@@ -9,6 +9,8 @@ import { HttpError, bad, nowIso, rid, toE164 } from '../lib/util';
 import { appointmentsBetween, getSettings, isFree, slotsFor } from '../services/availability';
 import { cancelAppointment, cancelOutcome, checkoutAppointment, feeFor, refundHours, createAppointment, finalizeStaffBooking, membershipVisitsLeft, moveAppointment, quote } from '../services/appointments';
 import { importGlossGenius } from '../services/importer';
+import { bringMembership, bringPackage, removeBroughtPackage, type BringMembership, type BringPackage } from '../services/bringover';
+import { refundPayment, refundable } from '../services/refunds';
 import { requireSwitched, switched } from '../services/switchover';
 import { defaultRebookDays } from '../seed';
 import { findClientByPhone, upsertClient, uniqueReferralCode } from '../services/clients';
@@ -197,6 +199,7 @@ export function staffRoutes(store: Store) {
     credit: x.credit,
     card: x.card ? `${x.card.brand} •• ${x.card.last4}` : null,
     membership: x.membership,
+    packages: x.packages ?? [],
     smsReminders: x.smsReminders,
     banned: x.banned,
     smsConsent: x.smsConsent,
@@ -338,6 +341,11 @@ export function staffRoutes(store: Store) {
     return c.json(clientSummary(x, true));
   });
 
+  // members and package holders from GlossGenius, entered by hand (its exports leave them out)
+  r.post('/clients/:id/bring-membership', requireOwner, async (c) => c.json(clientSummary(await bringMembership(store, c.req.param('id')!, await c.req.json<BringMembership>()), true)));
+  r.post('/clients/:id/bring-package', requireOwner, async (c) => c.json(clientSummary(await bringPackage(store, c.req.param('id')!, await c.req.json<BringPackage>()), true)));
+  r.delete('/clients/:id/packages/:boughtAt', requireOwner, async (c) => c.json(clientSummary(await removeBroughtPackage(store, c.req.param('id')!, c.req.param('boughtAt')!), true)));
+
   r.post('/clients/:id/text', async (c) => {
     await requireSwitched(store, 'Texting clients from here');
     const x = await clientOr404(c, c.req.param('id')!);
@@ -400,7 +408,12 @@ export function staffRoutes(store: Store) {
     const from = c.req.query('from') ?? addDays(zoned(new Date()).day, -7);
     const list = await store.range<Payment>('payments', zonedToUtc(from, 0).toISOString(), '9999');
     const names = new Map((await store.list<Client>('clients')).map((k) => [k.id, `${k.first} ${k.last}`]));
-    return c.json(list.reverse().map((p) => ({ ...p, clientName: names.get(p.clientId) })));
+    const refunds = list.filter((p) => p.kind === 'refund');
+    return c.json(list.reverse().map((p) => ({ ...p, clientName: names.get(p.clientId), refundable: refundable(p, refunds) })));
+  });
+  r.post('/payments/:id/refund', requireOwner, async (c) => {
+    const { amount } = await c.req.json<{ amount: number }>();
+    return c.json(await refundPayment(store, c.req.param('id')!, amount, c.get('staff').short));
   });
 
   r.get('/referrals', requireOwner, async (c) => {

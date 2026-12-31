@@ -129,15 +129,30 @@ export const payments = {
     }
   },
 
+  /** Refund part or all of a card payment, or say why not. A repeated `key` never refunds twice. */
+  async refundExactly(id: string, amount: number, key: string) {
+    if (!stripeLive() || id.startsWith('pi_sim_')) return practiceOk();
+    if (!id) throw new HttpError(409, 'This payment has no Stripe record, so refund it in Stripe.');
+    try {
+      await api().refunds.create({ payment_intent: id, amount }, { idempotencyKey: key });
+    } catch (e) {
+      if (!(e instanceof Stripe.errors.StripeError)) throw e;
+      throw new HttpError(402, `Stripe didn’t make the refund: ${e.message}`);
+    }
+  },
+
   /**
    * Start a monthly membership on the saved card. The first month is charged now:
    * `active` when it went through, `needsAuth` when the bank wants the client's
-   * approval, `error` (and nothing left behind) when it was declined.
+   * approval, `error` (and nothing left behind) when it was declined. With `later`,
+   * nothing is charged until that day (a member who has paid this month on GlossGenius);
+   * its key keeps a repeated request from starting a second subscription.
    */
-  async subscribe(customerId: string, card: Card, m: Membership, clientPresent = false): Promise<{ id: string; priceId?: string; invoiceId?: string; active: boolean; needsAuth?: NeedsAuth; error?: string }> {
+  async subscribe(customerId: string, card: Card, m: Membership, clientPresent = false, later?: { firstCharge: Date; key: string }): Promise<{ id: string; priceId?: string; invoiceId?: string; active: boolean; needsAuth?: NeedsAuth; error?: string }> {
     if (!stripeLive()) {
       practiceOk();
       const id = `sub_sim_${rid()}`;
+      if (later) return { id, active: true };
       if (simAsksApproval(card)) {
         if (!clientPresent) return { id, active: false, error: 'The bank asked the cardholder to approve this payment' };
         return { id, active: false, needsAuth: { clientSecret: `pi_sim_${rid()}_secret_sim`, paymentMethodId: card.paymentMethodId } };
@@ -157,7 +172,8 @@ export const payments = {
       off_session: !clientPresent,
       metadata: { membershipId: m.id },
       expand: ['latest_invoice.payment_intent'],
-    });
+      ...(later ? { trial_end: Math.floor(later.firstCharge.getTime() / 1000) } : {}),
+    }, later ? { idempotencyKey: later.key } : undefined);
     const invoice = sub.latest_invoice as (Stripe.Invoice & { payment_intent?: Stripe.PaymentIntent | null }) | null;
     const pi = invoice?.payment_intent ?? null;
     if (sub.status === 'active' || sub.status === 'trialing') return { id: sub.id, priceId, invoiceId: invoice?.id, active: true };
